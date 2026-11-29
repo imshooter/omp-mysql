@@ -324,6 +324,7 @@ native mysql_escape_string(const source[], destination[], max_len = sizeof (dest
  * @param      output   Array for the query.
  * @param      max_len  Size of the array.
  * @param      format   The query, formatted with the values after it.
+ * @param      ...      The values of the query, formatted into it.
  *
  * @return     - the length of the query
  *             - `0` it does not fit, and the array is left empty, or the format is not valid
@@ -1794,6 +1795,7 @@ native MySQL_EscapeString(const source[], destination[], max_len = sizeof (desti
  * @param      output   Array for the query.
  * @param      max_len  Size of the array.
  * @param      format   The query, formatted with the values after it.
+ * @param      ...      The values of the query, formatted into it.
  *
  * @return     - the length of the query
  *             - `0` it does not fit, and the array is left empty, or the format is not valid
