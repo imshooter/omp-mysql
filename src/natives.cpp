@@ -802,7 +802,7 @@ cell AMX_NATIVE_CALL n_mysql_format(AMX* amx, const cell* params) {
 	}
 	std::string query;
 	std::string error;
-	if (!formatQuery(amx, params, 4, 5, connection->backslashEscapes(), query, error)) {
+	if (!formatQuery(amx, params, 4, 5, connection->backslashEscapes(), query, error, false)) {
 		warn("mysql_format", error);
 		writeString(amx, params[2], "", params[3]);
 		return 0;

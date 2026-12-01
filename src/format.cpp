@@ -437,7 +437,7 @@ bool parseStatement(std::string_view pattern, std::string& sql, std::string& typ
 	return true;
 }
 
-bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error) {
+bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error, bool literal) {
 	static std::string pattern;
 	static std::string text;
 	static std::string spec;
@@ -446,6 +446,10 @@ bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backs
 		return false;
 	}
 	int count = int(params[0] / sizeof(cell));
+	if (literal && first > count) {
+		output += pattern;
+		return true;
+	}
 	int argument = first;
 	output.reserve(output.size() + pattern.size() + 32);
 	for (size_t at = 0; at < pattern.size(); ++at) {

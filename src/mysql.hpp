@@ -553,7 +553,7 @@ void closeAll();
 bool readString(AMX* amx, cell address, std::string& output);
 int writeString(AMX* amx, cell address, std::string_view text, cell size);
 cell* addressOf(AMX* amx, cell address);
-bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error);
+bool formatQuery(AMX* amx, const cell* params, int format, int first, bool backslash, std::string& output, std::string& error, bool literal = true);
 bool parseStatement(std::string_view pattern, std::string& sql, std::string& types, std::string& error);
 void appendEscaped(std::string& output, std::string_view text, bool backslash);
 void appendJson(std::string& output, std::string_view text);

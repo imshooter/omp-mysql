@@ -631,9 +631,23 @@ test RefusesBadQueries() {
     ASSERT_FALSE(mysql_send(MySQL:99, "SELECT 1"));
     ASSERT_FALSE(mysql_tquery(MySQL:99, "SELECT 1"));
     ASSERT_FALSE(mysql_send(gDatabase, "SELECT %z", 1));
-    ASSERT_FALSE(mysql_send(gDatabase, "SELECT %i"));
+    ASSERT_FALSE(mysql_send(gDatabase, "SELECT %i, %i", 1));
     ASSERT_EQ(mysql_query_format(gDatabase, "SELECT * FROM %s", true, "no_such_table"), MYSQL_INVALID_CACHE);
     ASSERT_EQ(mysql_errno(gDatabase), 1146);
+}
+
+test KeepsQueriesWithoutValues() {
+    new
+        query[16],
+        text[16]
+    ;
+
+    ASSERT(mysql_query_format(gDatabase, "SELECT '100%' AS word", true));
+    ASSERT(cache_get_value_name(0, "word", text));
+    ASSERT_SAME(text, "100%");
+    ASSERT(mysql_send(gDatabase, "SELECT '%i'"));
+    mysql_format(gDatabase, query, sizeof (query), "100%%");
+    ASSERT_SAME(query, "100%");
 }
 
 test SendsWithoutCallback() {
