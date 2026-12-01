@@ -105,18 +105,18 @@ test RefusesBadInput() {
     ASSERT_FALSE(MySQL_HashArgon2("x", "OnMissing"));
     ASSERT_FALSE(MySQL_HashArgon2("x", ""));
     ASSERT_FALSE(MySQL_HashArgon2("x", "OnNever", "ii", 0));
-    ASSERT_FALSE(MySQL_Argon2Costs(100));
-    ASSERT_FALSE(MySQL_Argon2Costs(MYSQL_ARGON2_MEMORY, 0));
-    ASSERT_FALSE(MySQL_Argon2Costs(MYSQL_ARGON2_MEMORY, MYSQL_ARGON2_ITERATIONS, 9));
-    ASSERT_FALSE(MySQL_BcryptCost(3));
-    ASSERT_FALSE(MySQL_BcryptCost(21));
+    ASSERT_FALSE(MySQL_SetArgon2Costs(100));
+    ASSERT_FALSE(MySQL_SetArgon2Costs(MYSQL_ARGON2_MEMORY, 0));
+    ASSERT_FALSE(MySQL_SetArgon2Costs(MYSQL_ARGON2_MEMORY, MYSQL_ARGON2_ITERATIONS, 9));
+    ASSERT_FALSE(MySQL_SetBcryptCost(3));
+    ASSERT_FALSE(MySQL_SetBcryptCost(21));
     Test_Async(5000);
     ASSERT(MySQL_VerifyPassword("x", "not a hash", "OnChecked", "i", 0));
 }
 
 test UsesTheCostsGiven() {
-    ASSERT(MySQL_Argon2Costs(8192, 1, 1));
-    ASSERT(MySQL_BcryptCost(4));
+    ASSERT(MySQL_SetArgon2Costs(8192, 1, 1));
+    ASSERT(MySQL_SetBcryptCost(4));
     gAnswers = 0;
     Test_Async(5000);
     ASSERT(MySQL_HashArgon2("cheap", "OnCheapHashed", "i", 1));
@@ -131,8 +131,8 @@ public OnCheapHashed(context, const hash[]) {
     }
 
     if (++gAnswers == 2) {
-        MySQL_Argon2Costs();
-        MySQL_BcryptCost();
+        MySQL_SetArgon2Costs();
+        MySQL_SetBcryptCost();
         Test_Done();
     }
 

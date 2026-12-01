@@ -7,7 +7,7 @@
  * mysql, a MySQL and MariaDB plugin for open.mp and SA-MP.
  *
  * The natives keep the names scripts of SA-MP have long used for MySQL, as `mysql_tquery` and
- * `cache_get_value_name_int`, and each comes again with an open.mp name, as `MySQL_TQuery` and
+ * `cache_get_value_name_int`, and comes again with an open.mp name, as `MySQL_ThreadedQuery` and
  * `Cache_GetValueNameInt`. Both names call the same native. The same binary loads as an open.mp
  * component or as a legacy plugin.
  *
@@ -20,12 +20,13 @@
  * Callback formats take `d` and `i` for integers, `f` and `b` for floats and bools, `s` for strings,
  * `a` for an array followed by `d` or `i` with its size, and `r` for a reference.
  *
- * Queries are formatted by the plugin, with no length limit in the natives that send them. `%d`, `%i`,
- * `%u`, `%o`, `%x` and `%X` write integers, with flags, width and precision as in `printf`. `%b`
- * writes one in binary. `%f` writes a float with as many digits as it needs, or `%.4f` with four
- * decimals, and `%F`, `%g`, `%G`, `%a` and `%A` as in `printf`. `%s` writes a string as it is, `%e`
- * escapes it for a string literal and `%q` escapes it and puts it between quotes. `%j` writes a string
- * as a JSON string. `%Q` writes the text of a query being built. `%%` writes a percent sign.
+ * Queries are formatted by the plugin, with no length limit in the natives that send them, and sent
+ * as they are when no value follows them. `%d`, `%i`, `%u`, `%o`, `%x` and `%X` write integers,
+ * with flags, width and precision as in `printf`. `%b` writes one in binary. `%f` writes a float
+ * with as many digits as it needs, or `%.4f` with four decimals, and `%F`, `%g`, `%G`, `%a` and
+ * `%A` as in `printf`. `%s` writes a string as it is, `%e` escapes it for a string literal and `%q`
+ * escapes it and puts it between quotes. `%j` writes a string as a JSON string. `%Q` writes the
+ * text of a query being built. `%%` writes a percent sign.
  *
  * The plugin also offers queries built a piece at a time, prepared statements, batches of rows sent
  * in one command, transactions, an ORM, JSON cells, and passwords hashed with Argon2id or bcrypt on
@@ -461,7 +462,8 @@ native Cache:mysql_query(MySQL:handle, const query[], bool:use_cache = true);
  *     mysql_tquery_format(handle, "SELECT * FROM players WHERE id = %i", "OnPlayerLoad", "i", playerid, id);
  *
  * @param      handle    Handle to send it through.
- * @param      query     The query, formatted with the values after those of the public.
+ * @param      query     The query, formatted with the values after those of the public, or sent as
+ *                       it is without any.
  * @param      callback  Public to call, or `""`.
  * @param      format    Letters of the values the public receives, or `""`.
  * @param      ...       The values of the public, then those of the query.
@@ -480,7 +482,8 @@ native bool:mysql_tquery_format(MySQL:handle, const query[], const callback[], c
  * query.
  *
  * @param      handle    Handle to send it through.
- * @param      query     The query, formatted with the values after those of the public.
+ * @param      query     The query, formatted with the values after those of the public, or sent as
+ *                       it is without any.
  * @param      callback  Public to call, or `""`.
  * @param      format    Letters of the values the public receives, or `""`.
  * @param      ...       The values of the public, then those of the query.
@@ -495,7 +498,8 @@ native bool:mysql_pquery_format(MySQL:handle, const query[], const callback[], c
  * @brief      Format a query, run it and wait for it, after the queries sent before it.
  *
  * @param      handle     Handle to run it through.
- * @param      query      The query, formatted with the values after it.
+ * @param      query      The query, formatted with the values after it, or taken as it is without
+ *                        any.
  * @param      use_cache  Whether to keep its result.
  * @param      ...        The values of the query.
  *
@@ -508,7 +512,7 @@ native Cache:mysql_query_format(MySQL:handle, const query[], bool:use_cache, MYS
  * @brief      Format and send a query that needs no answer, after the queries sent before it.
  *
  * @param      handle  Handle to send it through.
- * @param      query   The query, formatted with the values after it.
+ * @param      query   The query, formatted with the values after it, or taken as it is without any.
  * @param      ...     The values of the query.
  *
  * @return     - `true` it was sent
@@ -1243,7 +1247,8 @@ native bool:orm_setkey(ORM:id, const columnname[]);
  * in a builder of its own and joins them with `%Q`.
  *
  * @param      handle  Handle whose escaping is used and which runs it.
- * @param      text    The first piece, formatted with the values after it.
+ * @param      text    The first piece, formatted with the values after it, or taken as it is
+ *                     without any.
  * @param      ...     The values of the piece.
  *
  * @return     - the builder
@@ -1255,7 +1260,8 @@ native Builder:mysql_builder_create(MySQL:handle, const text[] = "", MYSQL_TAGS:
  * @brief      Add a piece to a built query.
  *
  * @param      builder  The builder.
- * @param      text     The piece, formatted with the values after it.
+ * @param      text     The piece, formatted with the values after it, or taken as it is without
+ *                      any.
  * @param      ...      The values of the piece.
  *
  * @return     - `true` it was added
@@ -1489,7 +1495,8 @@ native Transaction:mysql_transaction_create(MySQL:handle);
  * @brief      Add a query to a transaction.
  *
  * @param      transaction  The transaction.
- * @param      query        The query, formatted with the values after it.
+ * @param      query        The query, formatted with the values after it, or taken as it is without
+ *                          any.
  * @param      ...          The values of the query.
  *
  * @return     - `true` it was added
@@ -1645,7 +1652,7 @@ native bool:mysql_bcrypt_cost(cost = MYSQL_BCRYPT_COST);
  * @brief      Connect to a database.
  *
  * The connection is made before the native returns. When it fails, the handle is still given,
- * `MySQL_Errno` tells why, and every query tries to connect again, half a second after the first
+ * `MySQL_GetErrorNumber` tells why, and every query tries to connect again, half a second after the first
  * failure and twice as long after each next one, up to five seconds. Unless
  * `DUPLICATE_CONNECTIONS` is set, the same server, account and database give the handle opened
  * already.
@@ -1654,7 +1661,7 @@ native bool:mysql_bcrypt_cost(cost = MYSQL_BCRYPT_COST);
  * @param      user       Account to log in with.
  * @param      password   Password of the account.
  * @param      database   Database the queries use.
- * @param      option_id  Options from `MySQL_InitOptions`, or none.
+ * @param      option_id  Options from `MySQL_CreateOptions`, or none.
  *
  * @return     - the handle
  *             - `MYSQL_INVALID_HANDLE` the options do not exist
@@ -1696,7 +1703,7 @@ native bool:MySQL_Close(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_close;
  * @return     - the number of queries
  *             - `-1` the handle does not exist
  */
-native MySQL_UnprocessedQueries(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_unprocessed_queries;
+native MySQL_GetUnprocessedQueries(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_unprocessed_queries;
 
 /**
  * @brief      Set an option of the plugin.
@@ -1708,19 +1715,19 @@ native MySQL_UnprocessedQueries(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_unp
  * @return     - `true` it was set
  *             - `false` the option does not exist
  */
-native bool:MySQL_GlobalOptions(E_MYSQL_GLOBAL_OPTION:type, value) = mysql_global_options;
+native bool:MySQL_SetGlobalOption(E_MYSQL_GLOBAL_OPTION:type, value) = mysql_global_options;
 
 /**
  * @brief      Create a set of options for `MySQL_Connect`.
  *
  * @return     The options, with every setting at its default.
  */
-native MySQLOpt:MySQL_InitOptions() = mysql_init_options;
+native MySQLOpt:MySQL_CreateOptions() = mysql_init_options;
 
 /**
  * @brief      Set an option of a set.
  *
- * `AUTO_RECONNECT` is always on. `POOL_SIZE` is the connections of `MySQL_PQuery`, `4` by default,
+ * `AUTO_RECONNECT` is always on. `POOL_SIZE` is the connections of `MySQL_ParallelQuery`, `4` by default,
  * from `0` to `32`. `CHARSET` is the character set, `latin1` by default, the code page of the game.
  * `SSL_ENABLE` requires TLS, and `SSL_VERIFY` also verifies the certificate of the server against
  * `SSL_CA_FILE` or `SSL_CA_PATH`. `SSL_FINGERPRINT` requires the certificate of the server to have
@@ -1748,7 +1755,7 @@ native bool:MySQL_SetOption(MySQLOpt:option_id, E_MYSQL_OPTION:type, ...) = mysq
  *
  * @return     `true`
  */
-native bool:MySQL_Log(E_LOGLEVEL:loglevel = ERROR | WARNING) = mysql_log;
+native bool:MySQL_SetLogLevel(E_LOGLEVEL:loglevel = ERROR | WARNING) = mysql_log;
 
 /**
  * @brief      The error of the last query of a handle given to the script, or of its connection.
@@ -1761,10 +1768,10 @@ native bool:MySQL_Log(E_LOGLEVEL:loglevel = ERROR | WARNING) = mysql_log;
  *             - `0` there was no error
  *             - `-1` the handle does not exist
  */
-native MySQL_Errno(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_errno;
+native MySQL_GetErrorNumber(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_errno;
 
 /**
- * @brief      The message of the error `MySQL_Errno` gives.
+ * @brief      The message of the error `MySQL_GetErrorNumber` gives.
  *
  * @param      destination  Array for the message.
  * @param      max_len      Size of the array.
@@ -1773,7 +1780,7 @@ native MySQL_Errno(MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_errno;
  * @return     - `true` it was written
  *             - `false` the handle does not exist
  */
-native bool:MySQL_Error(destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_error;
+native bool:MySQL_GetError(destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_error;
 
 /**
  * @brief      Escape a string for a string literal.
@@ -1835,7 +1842,7 @@ native bool:MySQL_GetCharset(destination[], max_len = sizeof (destination), MySQ
  * @return     - `true` it was written
  *             - `false` the handle does not exist, or the server did not answer
  */
-native bool:MySQL_Stat(destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_stat;
+native bool:MySQL_GetStatus(destination[], max_len = sizeof (destination), MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_stat;
 
 /**
  * @brief      Whether the connection of a handle that runs ordered queries is open.
@@ -1871,7 +1878,7 @@ native bool:MySQL_GetTLS(destination[], max_len = sizeof (destination), MySQL:ha
  * @return     - `true` they were written
  *             - `false` the handle does not exist
  */
-native bool:MySQL_Stats(&sent, &failed, &Float:average, &Float:longest, MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_stats;
+native bool:MySQL_GetStats(&sent, &failed, &Float:average, &Float:longest, MySQL:handle = MYSQL_DEFAULT_HANDLE) = mysql_stats;
 
 /**
  * @brief      Send a query that runs after the queries sent before it, and call a public when it is
@@ -1887,13 +1894,13 @@ native bool:MySQL_Stats(&sent, &failed, &Float:average, &Float:longest, MySQL:ha
  *             - `false` the handle does not exist, the callback is not a public of the script, the
  *               format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_TQuery(MySQL:handle, const query[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_tquery;
+native bool:MySQL_ThreadedQuery(MySQL:handle, const query[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_tquery;
 
 /**
  * @brief      Send a query that any connection of the pool runs, out of order with the rest, and call a
  *             public when it is done.
  *
- * Without a pool it runs in order, as `MySQL_TQuery` does.
+ * Without a pool it runs in order, as `MySQL_ThreadedQuery` does.
  *
  * @param      handle    Handle to send it through.
  * @param      query     The query.
@@ -1905,7 +1912,7 @@ native bool:MySQL_TQuery(MySQL:handle, const query[], const callback[] = "", con
  *             - `false` the handle does not exist, the callback is not a public of the script, the
  *               format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_PQuery(MySQL:handle, const query[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_pquery;
+native bool:MySQL_ParallelQuery(MySQL:handle, const query[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_pquery;
 
 /**
  * @brief      Run a query and wait for it, after the queries sent before it.
@@ -1914,79 +1921,28 @@ native bool:MySQL_PQuery(MySQL:handle, const query[], const callback[] = "", con
  * active cache until another one is chosen, and stays until `Cache_Delete`.
  *
  * @param      handle     Handle to run it through.
- * @param      query      The query.
- * @param      use_cache  Whether to keep its result.
- *
- * @return     - the result
- *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
- */
-native Cache:MySQL_Query(MySQL:handle, const query[], bool:use_cache = true) = mysql_query;
-
-/**
- * @brief      Format and send a query that runs after the queries sent before it, and call a public
- *             when it is done.
- *
- * The values of the public come first, as many as `format` has letters, then the values of the
- * query.
- *
- *     mysql_tquery_format(handle, "SELECT * FROM players WHERE id = %i", "OnPlayerLoad", "i", playerid, id);
- *
- * @param      handle    Handle to send it through.
- * @param      query     The query, formatted with the values after those of the public.
- * @param      callback  Public to call, or `""`.
- * @param      format    Letters of the values the public receives, or `""`.
- * @param      ...       The values of the public, then those of the query.
- *
- * @return     - `true` it was sent
- *             - `false` the handle does not exist, the callback is not a public of the script, the
- *               values do not match the formats, or a limit of the handle refused it
- */
-native bool:MySQL_TQueryFormat(MySQL:handle, const query[], const callback[], const format[], MYSQL_TAGS:...) = mysql_tquery_format;
-
-/**
- * @brief      Format and send a query that any connection of the pool runs, and call a public when it is
- *             done.
- *
- * The values of the public come first, as many as `format` has letters, then the values of the
- * query.
- *
- * @param      handle    Handle to send it through.
- * @param      query     The query, formatted with the values after those of the public.
- * @param      callback  Public to call, or `""`.
- * @param      format    Letters of the values the public receives, or `""`.
- * @param      ...       The values of the public, then those of the query.
- *
- * @return     - `true` it was sent
- *             - `false` the handle does not exist, the callback is not a public of the script, the
- *               values do not match the formats, or a limit of the handle refused it
- */
-native bool:MySQL_PQueryFormat(MySQL:handle, const query[], const callback[], const format[], MYSQL_TAGS:...) = mysql_pquery_format;
-
-/**
- * @brief      Format a query, run it and wait for it, after the queries sent before it.
- *
- * @param      handle     Handle to run it through.
- * @param      query      The query, formatted with the values after it.
+ * @param      query      The query, formatted with the values after it, or run as it is without
+ *                        any.
  * @param      use_cache  Whether to keep its result.
  * @param      ...        The values of the query.
  *
  * @return     - the result
  *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
  */
-native Cache:MySQL_QueryFormat(MySQL:handle, const query[], bool:use_cache, MYSQL_TAGS:...) = mysql_query_format;
+native Cache:MySQL_Query(MySQL:handle, const query[], bool:use_cache = true, MYSQL_TAGS:...) = mysql_query_format;
 
 /**
- * @brief      Format and send a query that needs no answer, after the queries sent before it.
+ * @brief      Send a query that needs no answer, after the queries sent before it.
  *
  * @param      handle  Handle to send it through.
- * @param      query   The query, formatted with the values after it.
+ * @param      query   The query, formatted with the values after it, or sent as it is without any.
  * @param      ...     The values of the query.
  *
  * @return     - `true` it was sent
  *             - `false` the handle does not exist, the format is not valid, or a limit of the handle
  *               refused it
  */
-native bool:MySQL_Send(MySQL:handle, const query[], MYSQL_TAGS:...) = mysql_send;
+native bool:MySQL_SendQuery(MySQL:handle, const query[], MYSQL_TAGS:...) = mysql_send;
 
 /**
  * @brief      Send the queries of a file in `scriptfiles`, one after another, and call a public when
@@ -2005,7 +1961,7 @@ native bool:MySQL_Send(MySQL:handle, const query[], MYSQL_TAGS:...) = mysql_send
  *             - `false` the handle does not exist, the file cannot be read or has no query, the
  *               callback is not a public of the script, or the format does not match the values
  */
-native bool:MySQL_TQueryFile(MySQL:handle, const file_path[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_tquery_file;
+native bool:MySQL_ThreadedQueryFile(MySQL:handle, const file_path[], const callback[] = "", const format[] = "", {Float, _}:...) = mysql_tquery_file;
 
 /**
  * @brief      Run the queries of a file in `scriptfiles` and wait for them.
@@ -2091,11 +2047,11 @@ native Cache_GetFieldIndex(const column_name[]) = cache_get_field_index;
  */
 native bool:Cache_SetResult(result_index) = cache_set_result;
 
-#define Cache_NumRows cache_num_rows
+#define Cache_CountRows cache_num_rows
 
-#define Cache_NumFields cache_num_fields
+#define Cache_CountFields cache_num_fields
 
-#define Cache_NumResults cache_num_results
+#define Cache_CountResults cache_num_results
 
 /**
  * @brief      Read a cell of the active cache as a string, by the index of its field.
@@ -2304,7 +2260,7 @@ native bool:Cache_IsValid(Cache:cache_id) = cache_is_valid;
  * @return     - the number of rows
  *             - `-1` no cache is active
  */
-native Cache_AffectedRows() = cache_affected_rows;
+native Cache_GetAffectedRows() = cache_affected_rows;
 
 /**
  * @brief      The value an `AUTO_INCREMENT` column took in the query of the active cache.
@@ -2313,7 +2269,7 @@ native Cache_AffectedRows() = cache_affected_rows;
  *             - `0` the query inserted no such value
  *             - `-1` no cache is active
  */
-native Cache_InsertID() = cache_insert_id;
+native Cache_GetInsertID() = cache_insert_id;
 
 /**
  * @brief      The warnings the query of the active cache raised.
@@ -2321,7 +2277,7 @@ native Cache_InsertID() = cache_insert_id;
  * @return     - the number of warnings
  *             - `-1` no cache is active
  */
-native Cache_WarningCount() = cache_warning_count;
+native Cache_GetWarningCount() = cache_warning_count;
 
 /**
  * @brief      The time the query of the active cache took to run.
@@ -2331,7 +2287,7 @@ native Cache_WarningCount() = cache_warning_count;
  * @return     - the time
  *             - `-1` no cache is active
  */
-native Cache_GetQueryExecTime(E_MYSQL_EXECTIME_UNIT:unit = MICROSECONDS) = cache_get_query_exec_time;
+native Cache_GetQueryExecutionTime(E_MYSQL_EXECTIME_UNIT:unit = MICROSECONDS) = cache_get_query_exec_time;
 
 /**
  * @brief      The text of the query of the active cache.
@@ -2352,7 +2308,7 @@ native bool:Cache_GetQueryString(destination[], max_len = sizeof (destination)) 
  *             - `0` the query ran
  *             - `-1` no cache is active
  */
-native Cache_GetErrno() = cache_get_errno;
+native Cache_GetErrorNumber() = cache_get_errno;
 
 /**
  * @brief      The type of a value inside a JSON cell of the active cache.
@@ -2481,7 +2437,7 @@ native bool:ORM_Destroy(ORM:id) = orm_destroy;
  *             - `ERROR_NO_DATA` no row has the key
  *             - `ERROR_INVALID` the ORM does not exist
  */
-native E_ORM_ERROR:ORM_Errno(ORM:id) = orm_errno;
+native E_ORM_ERROR:ORM_GetError(ORM:id) = orm_errno;
 
 /**
  * @brief      Write a row of the active cache into the variables of an ORM, the key included, by the
@@ -2592,7 +2548,7 @@ native bool:ORM_Save(ORM:id, const callback[] = "", const format[] = "", {Float,
  * @return     - `true` it was mapped
  *             - `false` the ORM does not exist, or the field is mapped already
  */
-native bool:ORM_AddVarInt(ORM:id, &var, const columnname[]) = orm_addvar_int;
+native bool:ORM_AddVariableInt(ORM:id, &var, const columnname[]) = orm_addvar_int;
 
 /**
  * @brief      Map a float variable to a field of an ORM.
@@ -2604,7 +2560,7 @@ native bool:ORM_AddVarInt(ORM:id, &var, const columnname[]) = orm_addvar_int;
  * @return     - `true` it was mapped
  *             - `false` the ORM does not exist, or the field is mapped already
  */
-native bool:ORM_AddVarFloat(ORM:id, &Float:var, const columnname[]) = orm_addvar_float;
+native bool:ORM_AddVariableFloat(ORM:id, &Float:var, const columnname[]) = orm_addvar_float;
 
 /**
  * @brief      Map a string variable to a field of an ORM.
@@ -2617,7 +2573,7 @@ native bool:ORM_AddVarFloat(ORM:id, &Float:var, const columnname[]) = orm_addvar
  * @return     - `true` it was mapped
  *             - `false` the ORM does not exist, the size is not valid, or the field is mapped already
  */
-native bool:ORM_AddVarString(ORM:id, var[], var_maxlen, const columnname[]) = orm_addvar_string;
+native bool:ORM_AddVariableString(ORM:id, var[], var_maxlen, const columnname[]) = orm_addvar_string;
 
 /**
  * @brief      Set every variable of an ORM, the key included, to `0` or an empty string.
@@ -2627,7 +2583,7 @@ native bool:ORM_AddVarString(ORM:id, var[], var_maxlen, const columnname[]) = or
  * @return     - `true` they were cleared
  *             - `false` the ORM does not exist
  */
-native bool:ORM_ClearVars(ORM:id) = orm_clear_vars;
+native bool:ORM_ClearVariables(ORM:id) = orm_clear_vars;
 
 /**
  * @brief      Forget the variable of a field of an ORM.
@@ -2638,7 +2594,7 @@ native bool:ORM_ClearVars(ORM:id) = orm_clear_vars;
  * @return     - `true` it was forgotten
  *             - `false` the ORM does not exist, or the field is not mapped
  */
-native bool:ORM_DelVar(ORM:id, const columnname[]) = orm_delvar;
+native bool:ORM_RemoveVariable(ORM:id, const columnname[]) = orm_delvar;
 
 /**
  * @brief      Make the variable of a field the key of an ORM. A key set before goes back to the
@@ -2659,25 +2615,27 @@ native bool:ORM_SetKey(ORM:id, const columnname[]) = orm_setkey;
  * in a builder of its own and joins them with `%Q`.
  *
  * @param      handle  Handle whose escaping is used and which runs it.
- * @param      text    The first piece, formatted with the values after it.
+ * @param      text    The first piece, formatted with the values after it, or taken as it is
+ *                     without any.
  * @param      ...     The values of the piece.
  *
  * @return     - the builder
  *             - `MYSQL_INVALID_BUILDER` the handle does not exist, or the format is not valid
  */
-native Builder:MySQL_BuilderCreate(MySQL:handle, const text[] = "", MYSQL_TAGS:...) = mysql_builder_create;
+native Builder:MySQL_CreateBuilder(MySQL:handle, const text[] = "", MYSQL_TAGS:...) = mysql_builder_create;
 
 /**
  * @brief      Add a piece to a built query.
  *
  * @param      builder  The builder.
- * @param      text     The piece, formatted with the values after it.
+ * @param      text     The piece, formatted with the values after it, or taken as it is without
+ *                      any.
  * @param      ...      The values of the piece.
  *
  * @return     - `true` it was added
  *             - `false` the builder does not exist, or the format is not valid, and nothing is added
  */
-native bool:MySQL_BuilderAppend(Builder:builder, const text[], MYSQL_TAGS:...) = mysql_builder_append;
+native bool:MySQL_AppendBuilder(Builder:builder, const text[], MYSQL_TAGS:...) = mysql_builder_append;
 
 /**
  * @brief      Remove characters from the end of a built query, as the last comma of a list.
@@ -2688,7 +2646,7 @@ native bool:MySQL_BuilderAppend(Builder:builder, const text[], MYSQL_TAGS:...) =
  * @return     - `true` they were removed
  *             - `false` the builder does not exist
  */
-native bool:MySQL_BuilderTrim(Builder:builder, characters) = mysql_builder_trim;
+native bool:MySQL_TrimBuilder(Builder:builder, characters) = mysql_builder_trim;
 
 /**
  * @brief      The length of a built query.
@@ -2698,7 +2656,7 @@ native bool:MySQL_BuilderTrim(Builder:builder, characters) = mysql_builder_trim;
  * @return     - the length
  *             - `-1` the builder does not exist
  */
-native MySQL_BuilderLength(Builder:builder) = mysql_builder_length;
+native MySQL_GetBuilderLength(Builder:builder) = mysql_builder_length;
 
 /**
  * @brief      Empty a built query to build another with the same builder.
@@ -2708,7 +2666,7 @@ native MySQL_BuilderLength(Builder:builder) = mysql_builder_length;
  * @return     - `true` it was emptied
  *             - `false` the builder does not exist
  */
-native bool:MySQL_BuilderClear(Builder:builder) = mysql_builder_clear;
+native bool:MySQL_ClearBuilder(Builder:builder) = mysql_builder_clear;
 
 /**
  * @brief      Forget a built query without sending it.
@@ -2718,7 +2676,7 @@ native bool:MySQL_BuilderClear(Builder:builder) = mysql_builder_clear;
  * @return     - `true` it was forgotten
  *             - `false` it does not exist
  */
-native bool:MySQL_BuilderDestroy(Builder:builder) = mysql_builder_destroy;
+native bool:MySQL_DestroyBuilder(Builder:builder) = mysql_builder_destroy;
 
 /**
  * @brief      Send a built query after the queries sent before it, call a public when it is done, and
@@ -2733,7 +2691,7 @@ native bool:MySQL_BuilderDestroy(Builder:builder) = mysql_builder_destroy;
  *             - `false` the builder does not exist, the callback is not a public of the script, the
  *               format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_BuilderTQuery(Builder:builder, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_builder_tquery;
+native bool:MySQL_ThreadedQueryBuilder(Builder:builder, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_builder_tquery;
 
 /**
  * @brief      Send a built query that any connection of the pool runs, call a public when it is done,
@@ -2748,7 +2706,7 @@ native bool:MySQL_BuilderTQuery(Builder:builder, const callback[] = "", const fo
  *             - `false` the builder does not exist, the callback is not a public of the script, the
  *               format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_BuilderPQuery(Builder:builder, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_builder_pquery;
+native bool:MySQL_ParallelQueryBuilder(Builder:builder, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_builder_pquery;
 
 /**
  * @brief      Run a built query and wait for it, as `MySQL_Query` does, and forget the builder.
@@ -2759,7 +2717,7 @@ native bool:MySQL_BuilderPQuery(Builder:builder, const callback[] = "", const fo
  * @return     - the result
  *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
  */
-native Cache:MySQL_BuilderQuery(Builder:builder, bool:use_cache = true) = mysql_builder_query;
+native Cache:MySQL_QueryBuilder(Builder:builder, bool:use_cache = true) = mysql_builder_query;
 
 /**
  * @brief      Prepare a statement, with a specifier for each value.
@@ -2775,7 +2733,7 @@ native Cache:MySQL_BuilderQuery(Builder:builder, bool:use_cache = true) = mysql_
  * @return     - the statement
  *             - `MYSQL_INVALID_STATEMENT` the handle does not exist, or a specifier is not valid
  */
-native Statement:MySQL_StmtPrepare(MySQL:handle, const query[]) = mysql_stmt_prepare;
+native Statement:MySQL_PrepareStatement(MySQL:handle, const query[]) = mysql_stmt_prepare;
 
 /**
  * @brief      Run a statement once, after the queries sent before it, and call a public when it is
@@ -2793,7 +2751,7 @@ native Statement:MySQL_StmtPrepare(MySQL:handle, const query[]) = mysql_stmt_pre
  *             - `false` the statement does not exist, the callback is not a public of the script, the
  *               values do not match, or a limit of the handle refused it
  */
-native bool:MySQL_StmtExecute(Statement:statement, const callback[], const format[], MYSQL_TAGS:...) = mysql_stmt_execute;
+native bool:MySQL_ExecuteStatement(Statement:statement, const callback[], const format[], MYSQL_TAGS:...) = mysql_stmt_execute;
 
 /**
  * @brief      Run a statement once and wait for it, as `MySQL_Query` does.
@@ -2805,7 +2763,7 @@ native bool:MySQL_StmtExecute(Statement:statement, const callback[], const forma
  * @return     - the result
  *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
  */
-native Cache:MySQL_StmtQuery(Statement:statement, bool:use_cache, MYSQL_TAGS:...) = mysql_stmt_query;
+native Cache:MySQL_QueryStatement(Statement:statement, bool:use_cache, MYSQL_TAGS:...) = mysql_stmt_query;
 
 /**
  * @brief      Close a statement after what was sent before it, and forget its batches.
@@ -2815,7 +2773,7 @@ native Cache:MySQL_StmtQuery(Statement:statement, bool:use_cache, MYSQL_TAGS:...
  * @return     - `true` it was closed
  *             - `false` it does not exist
  */
-native bool:MySQL_StmtClose(Statement:statement) = mysql_stmt_close;
+native bool:MySQL_CloseStatement(Statement:statement) = mysql_stmt_close;
 
 /**
  * @brief      Start a batch of rows for a statement.
@@ -2829,7 +2787,7 @@ native bool:MySQL_StmtClose(Statement:statement) = mysql_stmt_close;
  * @return     - the batch
  *             - `MYSQL_INVALID_BATCH` the statement does not exist
  */
-native Batch:MySQL_BatchCreate(Statement:statement) = mysql_batch_create;
+native Batch:MySQL_CreateBatch(Statement:statement) = mysql_batch_create;
 
 /**
  * @brief      Add a row of values to a batch. The values are copied at once.
@@ -2840,7 +2798,7 @@ native Batch:MySQL_BatchCreate(Statement:statement) = mysql_batch_create;
  * @return     - `true` the row was added
  *             - `false` the batch does not exist, or the values do not match its statement
  */
-native bool:MySQL_BatchAddRow(Batch:batch, MYSQL_TAGS:...) = mysql_batch_add_row;
+native bool:MySQL_AddBatchRow(Batch:batch, MYSQL_TAGS:...) = mysql_batch_add_row;
 
 /**
  * @brief      The rows added to a batch.
@@ -2850,13 +2808,13 @@ native bool:MySQL_BatchAddRow(Batch:batch, MYSQL_TAGS:...) = mysql_batch_add_row
  * @return     - the number of rows
  *             - `-1` the batch does not exist
  */
-native MySQL_BatchRows(Batch:batch) = mysql_batch_rows;
+native MySQL_GetBatchRows(Batch:batch) = mysql_batch_rows;
 
 /**
  * @brief      Send the rows of a batch after the queries sent before it, call a public when they are
  *             done, and forget the batch.
  *
- * Inside the public, `Cache_AffectedRows` gives the rows of all of them. A batch with no rows is not
+ * Inside the public, `Cache_GetAffectedRows` gives the rows of all of them. A batch with no rows is not
  * sent to the server, and its public is still called.
  *
  * @param      batch     The batch.
@@ -2868,7 +2826,7 @@ native MySQL_BatchRows(Batch:batch) = mysql_batch_rows;
  *             - `false` the batch does not exist, the callback is not a public of the script, the
  *               format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_BatchExecute(Batch:batch, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_batch_execute;
+native bool:MySQL_ExecuteBatch(Batch:batch, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_batch_execute;
 
 /**
  * @brief      Send the rows of a batch and wait for them, as `MySQL_Query` does, and forget the batch.
@@ -2879,7 +2837,7 @@ native bool:MySQL_BatchExecute(Batch:batch, const callback[] = "", const format[
  * @return     - the result
  *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
  */
-native Cache:MySQL_BatchQuery(Batch:batch, bool:use_cache = true) = mysql_batch_query;
+native Cache:MySQL_QueryBatch(Batch:batch, bool:use_cache = true) = mysql_batch_query;
 
 /**
  * @brief      Forget a batch without sending it.
@@ -2889,7 +2847,7 @@ native Cache:MySQL_BatchQuery(Batch:batch, bool:use_cache = true) = mysql_batch_
  * @return     - `true` it was forgotten
  *             - `false` it does not exist
  */
-native bool:MySQL_BatchDestroy(Batch:batch) = mysql_batch_destroy;
+native bool:MySQL_DestroyBatch(Batch:batch) = mysql_batch_destroy;
 
 /**
  * @brief      Start a transaction, queries and statements that apply all together or not at all.
@@ -2899,19 +2857,20 @@ native bool:MySQL_BatchDestroy(Batch:batch) = mysql_batch_destroy;
  * @return     - the transaction
  *             - `MYSQL_INVALID_TRANSACTION` the handle does not exist
  */
-native Transaction:MySQL_TransactionCreate(MySQL:handle) = mysql_transaction_create;
+native Transaction:MySQL_CreateTransaction(MySQL:handle) = mysql_transaction_create;
 
 /**
  * @brief      Add a query to a transaction.
  *
  * @param      transaction  The transaction.
- * @param      query        The query, formatted with the values after it.
+ * @param      query        The query, formatted with the values after it, or taken as it is without
+ *                          any.
  * @param      ...          The values of the query.
  *
  * @return     - `true` it was added
  *             - `false` the transaction does not exist, or the format is not valid
  */
-native bool:MySQL_TransactionAdd(Transaction:transaction, const query[], MYSQL_TAGS:...) = mysql_transaction_add;
+native bool:MySQL_AddTransactionQuery(Transaction:transaction, const query[], MYSQL_TAGS:...) = mysql_transaction_add;
 
 /**
  * @brief      Add a run of a statement to a transaction.
@@ -2924,7 +2883,7 @@ native bool:MySQL_TransactionAdd(Transaction:transaction, const query[], MYSQL_T
  *             - `false` the transaction or the statement does not exist, the statement belongs to
  *               another handle, or the values do not match it
  */
-native bool:MySQL_TransactionAddStmt(Transaction:transaction, Statement:statement, MYSQL_TAGS:...) = mysql_transaction_add_stmt;
+native bool:MySQL_AddTransactionStatement(Transaction:transaction, Statement:statement, MYSQL_TAGS:...) = mysql_transaction_add_stmt;
 
 /**
  * @brief      The queries and statements added to a transaction.
@@ -2934,7 +2893,7 @@ native bool:MySQL_TransactionAddStmt(Transaction:transaction, Statement:statemen
  * @return     - the number of them
  *             - `-1` the transaction does not exist
  */
-native MySQL_TransactionSteps(Transaction:transaction) = mysql_transaction_steps;
+native MySQL_GetTransactionSteps(Transaction:transaction) = mysql_transaction_steps;
 
 /**
  * @brief      Run a transaction after the queries sent before it, call a public when it is done, and
@@ -2953,7 +2912,7 @@ native MySQL_TransactionSteps(Transaction:transaction) = mysql_transaction_steps
  *             - `false` the transaction does not exist or is empty, the callback is not a public of the
  *               script, the format does not match the values, or a limit of the handle refused it
  */
-native bool:MySQL_TransactionExecute(Transaction:transaction, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_transaction_execute;
+native bool:MySQL_ExecuteTransaction(Transaction:transaction, const callback[] = "", const format[] = "", {Float, _}:...) = mysql_transaction_execute;
 
 /**
  * @brief      Run a transaction and wait for it, as `MySQL_Query` does, and forget it.
@@ -2964,7 +2923,7 @@ native bool:MySQL_TransactionExecute(Transaction:transaction, const callback[] =
  * @return     - the result
  *             - `MYSQL_INVALID_CACHE` it failed, or `use_cache` is `false`
  */
-native Cache:MySQL_TransactionQuery(Transaction:transaction, bool:use_cache = true) = mysql_transaction_query;
+native Cache:MySQL_QueryTransaction(Transaction:transaction, bool:use_cache = true) = mysql_transaction_query;
 
 /**
  * @brief      Forget a transaction without running it.
@@ -2974,13 +2933,13 @@ native Cache:MySQL_TransactionQuery(Transaction:transaction, bool:use_cache = tr
  * @return     - `true` it was forgotten
  *             - `false` it does not exist
  */
-native bool:MySQL_TransactionDestroy(Transaction:transaction) = mysql_transaction_destroy;
+native bool:MySQL_DestroyTransaction(Transaction:transaction) = mysql_transaction_destroy;
 
 /**
  * @brief      Hash a password with Argon2id on a thread of the plugin, and call a public with the hash.
  *
  * The public takes its values first, then `const hash[]`, as `public OnPasswordHashed(playerid, const
- * hash[])`. An array of `MYSQL_HASH_LENGTH` cells holds it. The costs come from `MySQL_Argon2Costs`.
+ * hash[])`. An array of `MYSQL_HASH_LENGTH` cells holds it. The costs come from `MySQL_SetArgon2Costs`.
  *
  * @param      password  The password.
  * @param      callback  Public to call.
@@ -2998,7 +2957,7 @@ native bool:MySQL_HashArgon2(const password[], const callback[], const format[] 
  *             the hash.
  *
  * The public takes its values first, then `const hash[]`. Only the first 72 bytes of the password
- * count. The cost comes from `MySQL_BcryptCost`.
+ * count. The cost comes from `MySQL_SetBcryptCost`.
  *
  * @param      password  The password.
  * @param      callback  Public to call.
@@ -3040,7 +2999,7 @@ native bool:MySQL_VerifyPassword(const password[], const hash[], const callback[
  * @return     - `true` they were set
  *             - `false` a cost is out of range
  */
-native bool:MySQL_Argon2Costs(memory = MYSQL_ARGON2_MEMORY, iterations = MYSQL_ARGON2_ITERATIONS, parallelism = MYSQL_ARGON2_PARALLELISM) = mysql_argon2_costs;
+native bool:MySQL_SetArgon2Costs(memory = MYSQL_ARGON2_MEMORY, iterations = MYSQL_ARGON2_ITERATIONS, parallelism = MYSQL_ARGON2_PARALLELISM) = mysql_argon2_costs;
 
 /**
  * @brief      Set the cost of the bcrypt hashes started after it.
@@ -3050,17 +3009,7 @@ native bool:MySQL_Argon2Costs(memory = MYSQL_ARGON2_MEMORY, iterations = MYSQL_A
  * @return     - `true` it was set
  *             - `false` it is out of range
  */
-native bool:MySQL_BcryptCost(cost = MYSQL_BCRYPT_COST) = mysql_bcrypt_cost;
-
-#define Cache_GetValue cache_get_value
-
-#define Cache_GetValueInt cache_get_value_int
-
-#define Cache_GetValueFloat cache_get_value_float
-
-#define Cache_GetValueBool cache_get_value_bool
-
-#define Cache_IsValueNull cache_is_value_null
+native bool:MySQL_SetBcryptCost(cost = MYSQL_BCRYPT_COST) = mysql_bcrypt_cost;
 
 /**
  * # Events

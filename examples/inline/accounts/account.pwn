@@ -118,7 +118,7 @@ event OnPlayerLogout(playerid, DBID:accountid, reason);
 forward @Account_OnSaveAll();
 
 static stock SaveInternal(playerid) {
-    MySQL_StmtExecute(gAccountSaveStatement, "", "",
+    MySQL_ExecuteStatement(gAccountSaveStatement, "", "",
         GetPlayerMoney(playerid),
         GetPlayerScore(playerid),
         gPlayerAccount[playerid][E_PLAYER_ACCOUNT_ID]
@@ -127,12 +127,12 @@ static stock SaveInternal(playerid) {
 
 static stock SaveAllInternal() {
     new const
-        Batch:batch = MySQL_BatchCreate(gAccountSaveStatement)
+        Batch:batch = MySQL_CreateBatch(gAccountSaveStatement)
     ;
 
     foreach (new playerid : Player) {
         if (gPlayerAccount[playerid][E_PLAYER_ACCOUNT_LOGGED_IN]) {
-            MySQL_BatchAddRow(batch,
+            MySQL_AddBatchRow(batch,
                 GetPlayerMoney(playerid),
                 GetPlayerScore(playerid),
                 gPlayerAccount[playerid][E_PLAYER_ACCOUNT_ID]
@@ -140,7 +140,7 @@ static stock SaveAllInternal() {
         }
     }
 
-    MySQL_BatchExecute(batch);
+    MySQL_ExecuteBatch(batch);
 }
 
 static stock RecordLogInInternal(playerid) {
@@ -152,12 +152,12 @@ static stock RecordLogInInternal(playerid) {
 
     new const
         DBID:accountid = gPlayerAccount[playerid][E_PLAYER_ACCOUNT_ID],
-        Transaction:transaction = MySQL_TransactionCreate(gDatabase)
+        Transaction:transaction = MySQL_CreateTransaction(gDatabase)
     ;
 
-    MySQL_TransactionAdd(transaction, "UPDATE accounts SET last_login = NOW() WHERE id = %i", accountid);
-    MySQL_TransactionAdd(transaction, "INSERT INTO account_logins (account_id, ip) VALUES (%i, %q)", accountid, ip);
-    MySQL_TransactionExecute(transaction);
+    MySQL_AddTransactionQuery(transaction, "UPDATE accounts SET last_login = NOW() WHERE id = %i", accountid);
+    MySQL_AddTransactionQuery(transaction, "INSERT INTO account_logins (account_id, ip) VALUES (%i, %q)", accountid, ip);
+    MySQL_ExecuteTransaction(transaction);
 }
 
 /**
@@ -172,7 +172,7 @@ stock bool:LogPlayerIn(playerid, DBID:accountid) {
             @return;
         }
 
-        if (Cache_NumRows() == 0) {
+        if (Cache_CountRows() == 0) {
             Kick(playerid);
 
             @return;
@@ -203,7 +203,7 @@ stock bool:LogPlayerIn(playerid, DBID:accountid) {
 
     gPlayerAccount[playerid][E_PLAYER_ACCOUNT_ID] = accountid;
 
-    return MySQL_StmtExecuteInline(gAccountLoadStatement, EBC(playerid, using inline OnLoaded), accountid);
+    return MySQL_ExecuteStatementInline(gAccountLoadStatement, EBC(playerid, using inline OnLoaded), accountid);
 }
 
 stock bool:IsPlayerLoggedIn(playerid) {
@@ -219,7 +219,7 @@ stock DBID:GetPlayerAccountID(playerid) {
  */
 
 hook OnDatabaseConnected() {
-    MySQL_TQuery(gDatabase, "\
+    MySQL_ThreadedQuery(gDatabase, "\
         CREATE TABLE IF NOT EXISTS accounts ( \
             id INT AUTO_INCREMENT PRIMARY KEY, \
             name VARCHAR(24) NOT NULL UNIQUE, \
@@ -230,7 +230,7 @@ hook OnDatabaseConnected() {
             last_login DATETIME NULL \
         )\
     ");
-    MySQL_TQuery(gDatabase, "\
+    MySQL_ThreadedQuery(gDatabase, "\
         CREATE TABLE IF NOT EXISTS account_logins ( \
             id INT AUTO_INCREMENT PRIMARY KEY, \
             account_id INT NOT NULL, \
@@ -240,8 +240,8 @@ hook OnDatabaseConnected() {
         )\
     ");
 
-    gAccountLoadStatement = MySQL_StmtPrepare(gDatabase, "SELECT money, score FROM accounts WHERE id = %i");
-    gAccountSaveStatement = MySQL_StmtPrepare(gDatabase, "UPDATE accounts SET money = %i, score = %i WHERE id = %i");
+    gAccountLoadStatement = MySQL_PrepareStatement(gDatabase, "SELECT money, score FROM accounts WHERE id = %i");
+    gAccountSaveStatement = MySQL_PrepareStatement(gDatabase, "UPDATE accounts SET money = %i, score = %i WHERE id = %i");
 
     SetTimer("@Account_OnSaveAll", ACCOUNT_SAVE_TIME, true);
 

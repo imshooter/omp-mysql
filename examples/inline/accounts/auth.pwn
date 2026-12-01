@@ -199,7 +199,7 @@ static stock SaveAccountInternal(playerid, const hash[]) {
             @return;
         }
 
-        gPlayerAuth[playerid][E_PLAYER_AUTH_ACCOUNT] = DBID:Cache_InsertID();
+        gPlayerAuth[playerid][E_PLAYER_AUTH_ACCOUNT] = DBID:Cache_GetInsertID();
 
         call OnPlayerRegistered(playerid, gPlayerAuth[playerid][E_PLAYER_AUTH_ACCOUNT]);
 
@@ -212,7 +212,7 @@ static stock SaveAccountInternal(playerid, const hash[]) {
 
     GetPlayerName(playerid, name);
 
-    if (!MySQL_TQueryFormatInline(gDatabase, EBC(playerid, using inline OnSaved), "INSERT INTO accounts (name, hash) VALUES (%q, %q)", name, hash)) {
+    if (!MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnSaved), "INSERT INTO accounts (name, hash) VALUES (%q, %q)", name, hash)) {
         KickInternal(playerid, "the account could not be created");
     }
 }
@@ -225,7 +225,7 @@ static stock StartInternal(playerid) {
             @return;
         }
 
-        if (Cache_NumRows() == 0) {
+        if (Cache_CountRows() == 0) {
             AskNewPasswordInternal(playerid);
 
             @return;
@@ -250,7 +250,7 @@ static stock StartInternal(playerid) {
 
     gPlayerAuth[playerid][E_PLAYER_AUTH_TIMER] = Timer_StartInline(EBC(playerid, using inline OnTimeout), AUTH_TIME, 1);
 
-    if (!MySQL_TQueryFormatInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT id, hash FROM accounts WHERE name = %q LIMIT 1", name)) {
+    if (!MySQL_ThreadedQueryInline(gDatabase, EBC(playerid, using inline OnFound), "SELECT id, hash FROM accounts WHERE name = %q LIMIT 1", name)) {
         KickInternal(playerid, "the database is unavailable");
     }
 }

@@ -56,8 +56,8 @@ hook OnGameModeInit() {
         return 1;
     }
 
-    if (MySQL_Errno(handle) != 0) {
-        printf("[database] cannot connect, error %i.", MySQL_Errno(handle));
+    if (MySQL_GetErrorNumber(handle) != 0) {
+        printf("[database] cannot connect, error %i.", MySQL_GetErrorNumber(handle));
         MySQL_Close(handle);
 
         return 1;

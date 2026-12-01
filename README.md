@@ -5,14 +5,14 @@
 > [!NOTE]
 > MySQL is experimental and already runs in production. Its natives may still change from one version to the next. It was made with Claude Opus 5.5, a model by [Anthropic](https://www.anthropic.com).
 
-A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-MP scripts have long used for MySQL, as `mysql_tquery` and `cache_get_value_name_int`, so a script that uses them needs no change, and each comes again with an open.mp name, as `MySQL_TQuery`. It adds prepared statements sent in bulk, transactions, JSON cells, passwords hashed with Argon2id or bcrypt, and less work on the game thread.
+A MySQL and MariaDB plugin for open.mp and SA-MP. Its natives keep the names SA-MP scripts have long used for MySQL, as `mysql_tquery` and `cache_get_value_name_int`, so a script that uses them needs no change, and they come again with open.mp names, as `MySQL_ThreadedQuery`. It adds prepared statements sent in bulk, transactions, JSON cells, passwords hashed with Argon2id or bcrypt, and less work on the game thread.
 
 ## Features
 
 - **The usual natives**, with their names, signatures and behaviour: `mysql_tquery`, `mysql_pquery`, `mysql_query`, the cache, the ORM, `mysql_format`, options and `mysql.ini`.
-- **open.mp names** for every native, as `MySQL_TQuery` and `Cache_GetValueNameInt`, in the same include. Both names call the same native.
+- **open.mp names** in full words, as `MySQL_ThreadedQuery`, `MySQL_ExecuteStatement` and `Cache_GetValueNameInt`, in the same include. Both names call the same native.
 - **One binary** that loads as an open.mp component or as a legacy plugin, on open.mp and on SA-MP 0.3.7.
-- **Queries formatted by the plugin** with no length limit, as `mysql_tquery_format`, the values of the public first and those of the query after.
+- **Queries formatted by the plugin** with no length limit, as `mysql_tquery_format`, the values of the public first and those of the query after. A query with no values is sent as it is, so `MySQL_Query` and `MySQL_SendQuery` take either.
 - **Queries built in pieces**, of any length, joined into one with `%Q`.
 - **Prepared statements** with the same specifiers as queries. A batch gathers rows and sends them to MariaDB as arrays in one command, split to fit `max_allowed_packet`.
 - **Transactions** of queries and statements that apply all together or not at all, run in order on one connection.
@@ -103,31 +103,31 @@ new
 ;
 
 stock PrepareStatements() {
-    gSaveScore = MySQL_StmtPrepare(gDatabase, "UPDATE players SET score = %i WHERE id = %i");
+    gSaveScore = MySQL_PrepareStatement(gDatabase, "UPDATE players SET score = %i WHERE id = %i");
 }
 
 stock SaveScores() {
     new const
-        Batch:batch = MySQL_BatchCreate(gSaveScore)
+        Batch:batch = MySQL_CreateBatch(gSaveScore)
     ;
 
     for (new i; i != MAX_PLAYERS; ++i) {
         if (IsPlayerConnected(i)) {
-            MySQL_BatchAddRow(batch, GetPlayerScore(i), gPlayerId[i]);
+            MySQL_AddBatchRow(batch, GetPlayerScore(i), gPlayerId[i]);
         }
     }
 
-    MySQL_BatchExecute(batch);
+    MySQL_ExecuteBatch(batch);
 }
 
 stock BuyItem(playerid, item, price) {
     new const
-        Transaction:transaction = MySQL_TransactionCreate(gDatabase)
+        Transaction:transaction = MySQL_CreateTransaction(gDatabase)
     ;
 
-    MySQL_TransactionAdd(transaction, "UPDATE players SET money = money - %i WHERE id = %i", price, gPlayerId[playerid]);
-    MySQL_TransactionAdd(transaction, "INSERT INTO inventory (player_id, item) VALUES (%i, %i)", gPlayerId[playerid], item);
-    MySQL_TransactionExecute(transaction, "OnItemBought", "i", playerid);
+    MySQL_AddTransactionQuery(transaction, "UPDATE players SET money = money - %i WHERE id = %i", price, gPlayerId[playerid]);
+    MySQL_AddTransactionQuery(transaction, "INSERT INTO inventory (player_id, item) VALUES (%i, %i)", gPlayerId[playerid], item);
+    MySQL_ExecuteTransaction(transaction, "OnItemBought", "i", playerid);
 }
 ```
 
